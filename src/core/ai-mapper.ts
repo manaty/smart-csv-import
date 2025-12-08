@@ -184,6 +184,67 @@ async function callCustomEndpoint(
 }
 
 /**
+ * Call structured endpoint that directly returns the mapping
+ * This is for backend APIs that handle the AI call server-side
+ */
+async function callStructuredEndpoint(
+  sourceColumns: string[],
+  sampleData: Record<string, unknown>[],
+  schema: Schema,
+  config: AIProviderConfig,
+  hints?: string
+): Promise<ColumnMapping> {
+  if (!config.endpoint) {
+    throw new AIMappingError('Structured endpoint URL is required', 'structured');
+  }
+
+  const headers: Record<string, string> = {
+    'Content-Type': 'application/json',
+    Authorization: `Bearer ${config.apiKey}`,
+    ...config.headers,
+  };
+
+  const schemaInfo = schema.columns.map((c) => ({
+    name: c.name,
+    format: c.format,
+    mandatory: c.mandatory,
+    description: c.description,
+  }));
+
+  const response = await fetch(config.endpoint, {
+    method: 'POST',
+    headers,
+    body: JSON.stringify({
+      sourceColumns,
+      sampleData,
+      schema: schemaInfo,
+      hints,
+      model: config.model,
+    }),
+  });
+
+  if (!response.ok) {
+    const error = await response.json().catch(() => ({}));
+    throw new AIMappingError(
+      error.message || `Structured API error: ${response.status}`,
+      'structured',
+      error
+    );
+  }
+
+  const result = await response.json();
+
+  // Expect response in format { mapping: {...} }
+  const mapping = result.mapping || result;
+
+  if (typeof mapping !== 'object' || mapping === null) {
+    throw new AIMappingError('Invalid mapping structure in API response', 'structured');
+  }
+
+  return mapping as ColumnMapping;
+}
+
+/**
  * Use AI to map source columns to target schema
  *
  * @param sourceColumns - Column names from source CSV
@@ -200,7 +261,12 @@ export async function aiMapColumns(
   config: AIProviderConfig,
   hints?: string
 ): Promise<ColumnMapping> {
-  // Build prompt
+  // For structured provider, call the endpoint directly
+  if (config.provider === 'structured') {
+    return callStructuredEndpoint(sourceColumns, sampleData, schema, config, hints);
+  }
+
+  // Build prompt for other providers
   const prompt = buildMappingPrompt(sourceColumns, sampleData, schema, hints);
 
   // Call appropriate provider
@@ -239,6 +305,6 @@ export function isAIMappingAvailable(config?: AIProviderConfig): boolean {
   if (!config) return false;
   if (!config.apiKey) return false;
   if (!config.provider) return false;
-  if (config.provider === 'custom' && !config.endpoint) return false;
+  if ((config.provider === 'custom' || config.provider === 'structured') && !config.endpoint) return false;
   return true;
 }

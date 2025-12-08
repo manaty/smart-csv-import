@@ -119,7 +119,7 @@ export interface TransformResult {
 /**
  * Supported AI providers for column mapping
  */
-export type AIProvider = 'openai' | 'anthropic' | 'custom';
+export type AIProvider = 'openai' | 'anthropic' | 'custom' | 'structured';
 
 /**
  * Configuration for AI-assisted column mapping
@@ -127,12 +127,17 @@ export type AIProvider = 'openai' | 'anthropic' | 'custom';
 export interface AIProviderConfig {
   /** AI provider to use */
   provider: AIProvider;
-  /** API key for the provider */
+  /** API key for the provider (or auth token for structured) */
   apiKey: string;
   /** Model to use (provider-specific) */
   model?: string;
-  /** Custom endpoint URL (for 'custom' provider) */
+  /** Custom endpoint URL (for 'custom' or 'structured' provider) */
   endpoint?: string;
+  /**
+   * Custom headers to send with the request (for 'structured' provider)
+   * Useful for passing organization IDs or other auth headers
+   */
+  headers?: Record<string, string>;
 }
 
 /**

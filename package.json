@@ -32,7 +32,10 @@
     "copy:svelte-types": "cp src/svelte/*.d.ts dist/svelte/",
     "preview": "vite preview",
     "check": "svelte-check --tsconfig ./tsconfig.json",
-    "test": "vitest"
+    "test": "vitest",
+    "test:e2e": "playwright test",
+    "test:e2e:ui": "playwright test --ui",
+    "test:e2e:headed": "playwright test --headed"
   },
   "peerDependencies": {
     "papaparse": "^5.4.0",
@@ -44,8 +47,10 @@
     }
   },
   "devDependencies": {
+    "@playwright/test": "^1.57.0",
     "@sveltejs/vite-plugin-svelte": "^3.1.0",
     "@types/papaparse": "^5.3.14",
+    "dotenv": "^17.2.3",
     "papaparse": "^5.4.1",
     "svelte": "^4.2.18",
     "svelte-check": "^3.8.0",

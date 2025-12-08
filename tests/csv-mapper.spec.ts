@@ -434,3 +434,84 @@ test.describe('Drag and Drop', () => {
     await expect(page.locator('#csv-input')).toBeAttached();
   });
 });
+
+// ===========================================
+// SCHEMA INFERENCE PANEL TESTS
+// ===========================================
+test.describe('Schema Inference Panel', () => {
+  test('shows Infer from CSV button in Schema Builder', async ({ page }) => {
+    await navigateToDemo(page);
+
+    // Verify the Infer from CSV button is visible
+    const inferButton = page.locator('button:has-text("Infer from CSV")');
+    await expect(inferButton).toBeVisible();
+
+    // Verify it has the Brain icon styling
+    await expect(inferButton).toHaveClass(/from-purple-600/);
+  });
+
+  test('opens inference panel when button clicked', async ({ page }) => {
+    await navigateToDemo(page);
+
+    // Click the Infer from CSV button
+    await page.click('button:has-text("Infer from CSV")');
+
+    // Verify panel opens
+    const panel = page.locator('text=AI Schema Inference');
+    await expect(panel).toBeVisible();
+
+    // Verify close button exists
+    const closeButton = page.locator('.absolute.right-0 button').first();
+    await expect(closeButton).toBeVisible();
+  });
+
+  test('can close inference panel with X button', async ({ page }) => {
+    await navigateToDemo(page);
+
+    // Open the panel
+    await page.click('button:has-text("Infer from CSV")');
+    await expect(page.locator('text=AI Schema Inference')).toBeVisible();
+
+    // Click the close button (X) in the panel header - it's a button inside the gradient header
+    const closeButton = page.locator('.from-purple-600 button').first();
+    await closeButton.click();
+
+    // Panel should be closed
+    await expect(page.locator('.fixed.inset-0.z-50')).not.toBeVisible();
+  });
+
+  test('can close inference panel by clicking backdrop', async ({ page }) => {
+    await navigateToDemo(page);
+
+    // Open the panel
+    await page.click('button:has-text("Infer from CSV")');
+    await expect(page.locator('text=AI Schema Inference')).toBeVisible();
+
+    // Click the backdrop (the dark overlay)
+    await page.click('.bg-black\\/50');
+
+    // Panel should be closed
+    await expect(page.locator('.fixed.inset-0.z-50')).not.toBeVisible();
+  });
+
+  test('shows file upload area in panel', async ({ page }) => {
+    await navigateToDemo(page);
+
+    // Open the panel
+    await page.click('button:has-text("Infer from CSV")');
+
+    // Verify file upload section
+    await expect(page.locator('text=Upload a sample CSV file')).toBeVisible();
+    await expect(page.locator('text=Click to upload CSV')).toBeVisible();
+  });
+
+  test('shows API key field when no key is set', async ({ page }) => {
+    await navigateToDemo(page);
+
+    // Open the panel
+    await page.click('button:has-text("Infer from CSV")');
+
+    // API key field should be visible
+    await expect(page.locator('text=OpenAI API Key Required')).toBeVisible();
+  });
+});

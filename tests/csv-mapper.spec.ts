@@ -27,6 +27,32 @@ async function switchToTab(page: Page, tabName: 'Schema Builder' | 'Importer' | 
   await page.getByRole('button', { name: tabName }).click();
 }
 
+// Helper to add default columns to the schema (since schema starts empty)
+async function addDefaultColumns(page: Page) {
+  // Add first_name column
+  await page.getByRole('button', { name: 'Add Column' }).click();
+  let inputs = page.locator('input[placeholder="column_name"]');
+  await inputs.last().fill('first_name');
+  await page.locator('input[type="checkbox"]').last().check();
+
+  // Add last_name column
+  await page.getByRole('button', { name: 'Add Column' }).click();
+  inputs = page.locator('input[placeholder="column_name"]');
+  await inputs.last().fill('last_name');
+  await page.locator('input[type="checkbox"]').last().check();
+
+  // Add email column
+  await page.getByRole('button', { name: 'Add Column' }).click();
+  inputs = page.locator('input[placeholder="column_name"]');
+  await inputs.last().fill('email');
+  // Change format to email
+  await page.locator('select').last().selectOption('email');
+  await page.locator('input[type="checkbox"]').last().check();
+
+  // Wait for schema to update - use more specific selector (Badge component)
+  await expect(page.getByText('3 columns', { exact: true })).toBeVisible();
+}
+
 // ===========================================
 // SCHEMA BUILDER TESTS
 // ===========================================
@@ -36,47 +62,57 @@ test.describe('Schema Builder', () => {
     await switchToTab(page, 'Schema Builder');
   });
 
-  test('displays default schema with 3 columns', async ({ page }) => {
-    // Default schema has first_name, last_name, email
-    await expect(page.locator('input[placeholder="column_name"]').first()).toHaveValue('first_name');
-    await expect(page.locator('text=3 columns')).toBeVisible();
+  test('starts with empty schema', async ({ page }) => {
+    // Schema starts empty, showing 0 columns
+    await expect(page.locator('text=0 columns')).toBeVisible();
   });
 
   test('can add a new column', async ({ page }) => {
-    // Wait for initial columns to load
-    await expect(page.locator('text=3 columns')).toBeVisible();
+    // Start with empty schema
+    await expect(page.locator('text=0 columns')).toBeVisible();
     await page.getByRole('button', { name: 'Add Column' }).click();
 
-    // A new row appears but with empty name, so badge still shows "3 columns"
-    // Fill in the new column name to see "4 columns"
+    // Fill in the column name
     const inputs = page.locator('input[placeholder="column_name"]');
     const lastInput = inputs.last();
     await lastInput.fill('new_column');
 
     // Wait for the badge to update
-    await expect(page.locator('text=4 columns')).toBeVisible({ timeout: 10000 });
+    await expect(page.locator('text=1 column')).toBeVisible({ timeout: 10000 });
   });
 
   test('can remove a column', async ({ page }) => {
+    // Add columns first
+    await addDefaultColumns(page);
     // Click the first trash button
-    const trashButtons = page.locator('button:has-text("")').filter({ has: page.locator('svg') });
     await page.locator('.text-red-500').first().click();
     await expect(page.locator('text=2 columns')).toBeVisible();
   });
 
   test('can change column format', async ({ page }) => {
-    // Change first column format from text to email
+    // Add a column first
+    await page.getByRole('button', { name: 'Add Column' }).click();
+    const inputs = page.locator('input[placeholder="column_name"]');
+    await inputs.last().fill('test_column');
+
+    // Change format to number
     const formatSelect = page.locator('select').first();
-    await formatSelect.selectOption('email');
+    await formatSelect.selectOption('number');
 
     // Verify the JSON output contains the new format
     const jsonOutput = page.locator('pre');
-    await expect(jsonOutput).toContainText('"format": "email"');
+    await expect(jsonOutput).toContainText('"format": "number"');
   });
 
   test('can toggle mandatory checkbox', async ({ page }) => {
-    // Find first column's mandatory checkbox and uncheck it
+    // Add a column first
+    await page.getByRole('button', { name: 'Add Column' }).click();
+    const inputs = page.locator('input[placeholder="column_name"]');
+    await inputs.last().fill('test_column');
+
+    // Check and then uncheck the mandatory checkbox
     const checkbox = page.locator('input[type="checkbox"]').first();
+    await checkbox.check();
     await checkbox.uncheck();
 
     // Verify JSON reflects the change
@@ -101,6 +137,11 @@ test.describe('Schema Builder', () => {
   });
 
   test('generates valid JSON schema', async ({ page }) => {
+    // Add a column first
+    await page.getByRole('button', { name: 'Add Column' }).click();
+    const inputs = page.locator('input[placeholder="column_name"]');
+    await inputs.last().fill('test_column');
+
     const jsonOutput = page.locator('pre');
     const jsonText = await jsonOutput.textContent();
 
@@ -121,14 +162,17 @@ test.describe('Schema Builder', () => {
 test.describe('CSV Importer - Auto Mapping', () => {
   test.beforeEach(async ({ page }) => {
     await navigateToDemo(page);
-    await switchToTab(page, 'Importer');
+    // Use Split View so we can add columns in Schema Builder
+    await switchToTab(page, 'Split View');
+    // Add default columns before testing
+    await addDefaultColumns(page);
   });
 
   test('shows schema preview badges', async ({ page }) => {
-    // Should show schema column badges
-    await expect(page.locator('text=first_name')).toBeVisible();
-    await expect(page.locator('text=last_name')).toBeVisible();
-    await expect(page.locator('text=email')).toBeVisible();
+    // Should show schema column badges in the importer section (Badge components, not select options)
+    await expect(page.locator('.rounded-full:has-text("first_name")')).toBeVisible();
+    await expect(page.locator('.rounded-full:has-text("last_name")')).toBeVisible();
+    await expect(page.locator('.rounded-full:has-text("email")')).toBeVisible();
   });
 
   test('auto-maps matching columns without AI', async ({ page }) => {
@@ -156,10 +200,10 @@ test.describe('CSV Importer - Auto Mapping', () => {
   test('shows column mapping details', async ({ page }) => {
     await uploadCSV(page, 'sample-valid.csv');
 
-    // Should show mapping arrows for each column
-    await expect(page.locator('text=first_name').first()).toBeVisible();
-    await expect(page.locator('text=last_name').first()).toBeVisible();
-    await expect(page.locator('text=email').first()).toBeVisible();
+    // Should show mapping arrows for each column (in Column Mapping section, not select options)
+    await expect(page.locator('text=Column Mapping')).toBeVisible();
+    // Perfect match means all columns mapped successfully
+    await expect(page.locator('text=Perfect column match')).toBeVisible();
   });
 
   test('automatically switches to transformed tab', async ({ page }) => {
@@ -215,7 +259,10 @@ test.describe('CSV Importer - Auto Mapping', () => {
 test.describe('CSV Importer - AI Mapping', () => {
   test.beforeEach(async ({ page }) => {
     await navigateToDemo(page);
-    await switchToTab(page, 'Importer');
+    // Use Split View so we can add columns in Schema Builder
+    await switchToTab(page, 'Split View');
+    // Add default columns before testing
+    await addDefaultColumns(page);
   });
 
   test('shows AI mapping section when columns do not match', async ({ page }) => {
@@ -276,8 +323,8 @@ test.describe('CSV Importer - AI Mapping', () => {
     // Wait for AI response (may take a few seconds)
     await expect(page.locator('text=Mapping with AI')).toBeVisible();
 
-    // Wait for mapping to complete (timeout after 30 seconds)
-    await expect(page.locator('text=AI').first()).toBeVisible({ timeout: 30000 });
+    // Wait for mapping to complete - look for the AI badge in mapping display (not select option)
+    await expect(page.locator('.rounded-full:has-text("AI")')).toBeVisible({ timeout: 30000 });
 
     // Should show mapping results
     await expect(page.locator('text=Column Mapping')).toBeVisible();
@@ -312,7 +359,10 @@ test.describe('CSV Importer - AI Mapping', () => {
 test.describe('Export Functionality', () => {
   test.beforeEach(async ({ page }) => {
     await navigateToDemo(page);
-    await switchToTab(page, 'Importer');
+    // Use Split View so we can add columns in Schema Builder
+    await switchToTab(page, 'Split View');
+    // Add default columns before testing
+    await addDefaultColumns(page);
   });
 
   test('download valid rows button appears after upload', async ({ page }) => {
@@ -388,7 +438,10 @@ test.describe('Split View', () => {
 test.describe('Pagination', () => {
   test('shows pagination for data with more than 10 rows', async ({ page }) => {
     await navigateToDemo(page);
-    await switchToTab(page, 'Importer');
+    // Use Split View so we can add columns in Schema Builder
+    await switchToTab(page, 'Split View');
+    // Add default columns before testing
+    await addDefaultColumns(page);
 
     // Create a CSV with more than 10 rows dynamically
     const rows = ['first_name,last_name,email'];
@@ -420,9 +473,12 @@ test.describe('Pagination', () => {
 test.describe('Drag and Drop', () => {
   test('drop zone is visible and clickable', async ({ page }) => {
     await navigateToDemo(page);
-    await switchToTab(page, 'Importer');
+    // Use Split View so we can add columns in Schema Builder
+    await switchToTab(page, 'Split View');
+    // Add default columns before testing
+    await addDefaultColumns(page);
 
-    const dropZone = page.locator('.border-dashed').first();
+    const dropZone = page.locator('.border-dashed').last();
 
     // Verify drop zone is visible
     await expect(dropZone).toBeVisible();

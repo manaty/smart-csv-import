@@ -49,4 +49,8 @@ export {
   aiMapColumns,
   isAIMappingAvailable,
   AIMappingError,
+  // Export these for backend integrations that handle AI calls server-side
+  buildMappingPrompt,
+  parseAIResponse,
 } from './ai-mapper';
+export type { SchemaColumnInfo } from './ai-mapper';

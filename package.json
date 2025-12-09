@@ -1,19 +1,33 @@
 {
   "name": "@manaty/smart-csv-import",
-  "version": "1.0.0",
+  "version": "1.0.6",
   "description": "Smart CSV import library with schema validation, auto-mapping, and optional AI-assisted column mapping",
   "type": "module",
   "main": "./dist/index.js",
   "module": "./dist/index.js",
   "types": "./dist/index.d.ts",
+  "typesVersions": {
+    "*": {
+      "backend": ["./dist/backend.d.ts"],
+      "core": ["./dist/core/index.d.ts"],
+      "svelte": ["./dist/svelte/index.d.ts"]
+    }
+  },
   "exports": {
     ".": {
       "types": "./dist/index.d.ts",
-      "import": "./dist/index.js"
+      "import": "./dist/index.js",
+      "default": "./dist/index.js"
+    },
+    "./backend": {
+      "types": "./dist/backend.d.ts",
+      "import": "./dist/backend.js",
+      "default": "./dist/backend.js"
     },
     "./core": {
       "types": "./dist/core/index.d.ts",
-      "import": "./dist/core/index.js"
+      "import": "./dist/core/index.js",
+      "default": "./dist/core/index.js"
     },
     "./svelte": {
       "types": "./dist/svelte/index.d.ts",
@@ -43,6 +57,9 @@
   },
   "peerDependenciesMeta": {
     "svelte": {
+      "optional": true
+    },
+    "papaparse": {
       "optional": true
     }
   },

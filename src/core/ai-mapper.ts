@@ -19,15 +19,33 @@ export class AIMappingError extends Error {
 }
 
 /**
- * Build the prompt for AI column mapping
+ * Schema column info for prompt building (simplified type for backend use)
  */
-function buildMappingPrompt(
+export interface SchemaColumnInfo {
+  name: string;
+  format: string;
+  mandatory?: boolean;
+  description?: string;
+}
+
+/**
+ * Build the prompt for AI column mapping
+ * Exported for use by backend integrations that handle AI calls server-side
+ *
+ * @param sourceColumns - Column names from source CSV
+ * @param sampleData - Sample rows for context (recommended: 3-5 rows)
+ * @param schema - Target schema (full Schema object or just array of columns)
+ * @param hints - Optional user hints for mapping
+ */
+export function buildMappingPrompt(
   sourceColumns: string[],
   sampleData: Record<string, unknown>[],
-  schema: Schema,
+  schema: Schema | SchemaColumnInfo[],
   hints?: string
 ): string {
-  const schemaInfo = schema.columns.map((c) => ({
+  // Support both full Schema and array of columns
+  const columns = Array.isArray(schema) ? schema : schema.columns;
+  const schemaInfo = columns.map((c) => ({
     name: c.name,
     format: c.format,
     mandatory: c.mandatory,
@@ -59,8 +77,9 @@ Respond with ONLY valid JSON in this exact format:
 
 /**
  * Parse AI response to extract mapping
+ * Exported for use by backend integrations that handle AI calls server-side
  */
-function parseAIResponse(content: string): ColumnMapping {
+export function parseAIResponse(content: string): ColumnMapping {
   // Try to extract JSON from response
   const jsonMatch = content.match(/\{[\s\S]*\}/);
   if (!jsonMatch) {

@@ -13,49 +13,64 @@
   import { aiMapColumns, isAIMappingAvailable } from '../core/ai-mapper';
 
   // Props
-  export let schema: Schema;
-  export let aiConfig: AIProviderConfig | undefined = undefined;
-  export let maxFileSizeMb: number = 20;
-  export let showSchemaPreview: boolean = true;
-  export let showMappingDetails: boolean = true;
-  export let enableInlineEditing: boolean = true;
-  export let pageSize: number = 10;
+  interface Props {
+    schema: Schema;
+    aiConfig?: AIProviderConfig;
+    maxFileSizeMb?: number;
+    showSchemaPreview?: boolean;
+    showMappingDetails?: boolean;
+    enableInlineEditing?: boolean;
+    pageSize?: number;
+    onParse?: (result: CSVParseResult) => void;
+    onMap?: (result: MappingResult) => void;
+    onTransform?: (result: TransformResult) => void;
+    onValidData?: (data: Record<string, unknown>[]) => void;
+    onError?: (error: Error) => void;
+  }
 
-  // Event callbacks
-  export let onParse: ((result: CSVParseResult) => void) | undefined = undefined;
-  export let onMap: ((result: MappingResult) => void) | undefined = undefined;
-  export let onTransform: ((result: TransformResult) => void) | undefined = undefined;
-  export let onValidData: ((data: Record<string, unknown>[]) => void) | undefined = undefined;
-  export let onError: ((error: Error) => void) | undefined = undefined;
+  let {
+    schema,
+    aiConfig = undefined,
+    maxFileSizeMb = 20,
+    showSchemaPreview = true,
+    showMappingDetails = true,
+    enableInlineEditing = true,
+    pageSize = 10,
+    onParse = undefined,
+    onMap = undefined,
+    onTransform = undefined,
+    onValidData = undefined,
+    onError = undefined,
+  }: Props = $props();
 
   // Internal state
-  let sourceData: Record<string, unknown>[] = [];
-  let sourceColumns: string[] = [];
-  let transformedData: Record<string, unknown>[] = [];
-  let validRows: Record<string, unknown>[] = [];
-  let errorRows: Record<string, unknown>[] = [];
-  let errors: Map<number, ValidationError[]> = new Map();
-  let mapping: ColumnMapping = {};
-  let mappingResult: MappingResult | null = null;
-  let mappingSource: 'auto' | 'ai' | null = null;
+  let sourceData: Record<string, unknown>[] = $state([]);
+  let sourceColumns: string[] = $state([]);
+  let transformedData: Record<string, unknown>[] = $state([]);
+  let validRows: Record<string, unknown>[] = $state([]);
+  let errorRows: Record<string, unknown>[] = $state([]);
+  let errors: Map<number, ValidationError[]> = $state(new Map());
+  let mapping: ColumnMapping = $state({});
+  let mappingResult: MappingResult | null = $state(null);
+  let mappingSource: 'auto' | 'ai' | null = $state(null);
 
-  let fileName: string = '';
-  let isDragging: boolean = false;
-  let isLoading: boolean = false;
-  let aiHints: string = '';
-  let activeTab: 'source' | 'transformed' = 'source';
-  let currentPage: number = 0;
+  let fileName: string = $state('');
+  let isDragging: boolean = $state(false);
+  let isLoading: boolean = $state(false);
+  let aiHints: string = $state('');
+  let activeTab: 'source' | 'transformed' = $state('source');
+  let currentPage: number = $state(0);
 
   // Computed
-  $: columns = schema?.columns || [];
-  $: targetColumnNames = columns.map((c) => c.name);
-  $: needsAIMapping = mappingResult?.status === 'none' ||
-    (mappingResult?.status === 'partial' && (mappingResult?.missing?.length || 0) > 0);
-  $: aiAvailable = isAIMappingAvailable(aiConfig);
-  $: totalPages = Math.ceil((activeTab === 'source' ? sourceData : transformedData).length / pageSize);
-  $: displayData = activeTab === 'source' ? sourceData : transformedData;
-  $: displayColumns = activeTab === 'source' ? sourceColumns : targetColumnNames;
-  $: pagedData = displayData.slice(currentPage * pageSize, (currentPage + 1) * pageSize);
+  let columns = $derived(schema?.columns || []);
+  let targetColumnNames = $derived(columns.map((c) => c.name));
+  let needsAIMapping = $derived(mappingResult?.status === 'none' ||
+    (mappingResult?.status === 'partial' && (mappingResult?.missing?.length || 0) > 0));
+  let aiAvailable = $derived(isAIMappingAvailable(aiConfig));
+  let totalPages = $derived(Math.ceil((activeTab === 'source' ? sourceData : transformedData).length / pageSize));
+  let displayData = $derived(activeTab === 'source' ? sourceData : transformedData);
+  let displayColumns = $derived(activeTab === 'source' ? sourceColumns : targetColumnNames);
+  let pagedData = $derived(displayData.slice(currentPage * pageSize, (currentPage + 1) * pageSize));
 
   // File handling
   function handleDragOver(e: DragEvent) {
@@ -231,19 +246,19 @@
     class="dropzone"
     class:dragging={isDragging}
     class:has-file={fileName}
-    on:dragover={handleDragOver}
-    on:dragleave={handleDragLeave}
-    on:drop={handleDrop}
+    ondragover={handleDragOver}
+    ondragleave={handleDragLeave}
+    ondrop={handleDrop}
     role="button"
     tabindex="0"
-    on:click={() => document.getElementById('csv-file-input')?.click()}
-    on:keypress={(e) => e.key === 'Enter' && document.getElementById('csv-file-input')?.click()}
+    onclick={() => document.getElementById('csv-file-input')?.click()}
+    onkeypress={(e) => e.key === 'Enter' && document.getElementById('csv-file-input')?.click()}
   >
     <input
       id="csv-file-input"
       type="file"
       accept=".csv"
-      on:change={handleFileInput}
+      onchange={handleFileInput}
       hidden
     />
     {#if isLoading}
@@ -310,7 +325,7 @@
             bind:value={aiHints}
             placeholder="Optional hints (e.g., 'fname' maps to 'first_name')"
           />
-          <button on:click={runAIMapping} disabled={isLoading}>
+          <button onclick={runAIMapping} disabled={isLoading}>
             {isLoading ? 'Mapping...' : 'Run AI Mapping'}
           </button>
         </div>
@@ -335,11 +350,11 @@
         </div>
         <div class="actions">
           {#if transformedData.length > 0}
-            <button class="btn-valid" on:click={downloadValid} disabled={validRows.length === 0}>
+            <button class="btn-valid" onclick={downloadValid} disabled={validRows.length === 0}>
               Download Valid ({validRows.length})
             </button>
             {#if errorRows.length > 0}
-              <button class="btn-error" on:click={downloadErrors}>
+              <button class="btn-error" onclick={downloadErrors}>
                 Download Errors ({errorRows.length})
               </button>
             {/if}
@@ -351,13 +366,13 @@
       <div class="tabs">
         <button
           class:active={activeTab === 'source'}
-          on:click={() => { activeTab = 'source'; currentPage = 0; }}
+          onclick={() => { activeTab = 'source'; currentPage = 0; }}
         >
           Source ({sourceData.length})
         </button>
         <button
           class:active={activeTab === 'transformed'}
-          on:click={() => { activeTab = 'transformed'; currentPage = 0; }}
+          onclick={() => { activeTab = 'transformed'; currentPage = 0; }}
         >
           Transformed ({transformedData.length})
         </button>
@@ -389,7 +404,7 @@
                       <input
                         type="text"
                         value={row[col] ?? ''}
-                        on:input={(e) => updateCell(rowIndex, col, e.currentTarget.value)}
+                        oninput={(e) => updateCell(rowIndex, col, e.currentTarget.value)}
                         title={getCellError(rowIndex, col) || ''}
                       />
                     {:else}
@@ -410,11 +425,11 @@
             Showing {currentPage * pageSize + 1}-{Math.min((currentPage + 1) * pageSize, displayData.length)} of {displayData.length}
           </span>
           <div class="page-controls">
-            <button on:click={() => currentPage = Math.max(0, currentPage - 1)} disabled={currentPage === 0}>
+            <button onclick={() => currentPage = Math.max(0, currentPage - 1)} disabled={currentPage === 0}>
               Prev
             </button>
             <span>{currentPage + 1} / {totalPages}</span>
-            <button on:click={() => currentPage = Math.min(totalPages - 1, currentPage + 1)} disabled={currentPage >= totalPages - 1}>
+            <button onclick={() => currentPage = Math.min(totalPages - 1, currentPage + 1)} disabled={currentPage >= totalPages - 1}>
               Next
             </button>
           </div>

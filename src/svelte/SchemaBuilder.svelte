@@ -3,29 +3,36 @@
   import { validateSchema } from '../core/schema-validator';
 
   // Props
-  export let initialSchema: Schema | null = null;
-  export let onChange: ((schema: Schema) => void) | undefined = undefined;
+  interface Props {
+    initialSchema?: Schema | null;
+    onChange?: (schema: Schema) => void;
+  }
 
-  // Schema metadata
-  let schemaName = initialSchema?.name || 'my_import_schema';
-  let schemaVersion = initialSchema?.version || '1.0';
-  let schemaDescription = initialSchema?.description || '';
+  let {
+    initialSchema = null,
+    onChange = undefined,
+  }: Props = $props();
 
   // Column definitions with internal IDs
   interface ColumnWithId extends SchemaColumn {
     id: number;
   }
 
-  let columns: ColumnWithId[] = initialSchema?.columns.map((col, idx) => ({
+  // Schema metadata
+  let schemaName = $state(initialSchema?.name || 'my_import_schema');
+  let schemaVersion = $state(initialSchema?.version || '1.0');
+  let schemaDescription = $state(initialSchema?.description || '');
+
+  let columns: ColumnWithId[] = $state(initialSchema?.columns.map((col, idx) => ({
     ...col,
     id: Date.now() + idx,
   })) || [
     { id: 1, name: 'first_name', format: 'text', mandatory: true, defaultValue: '', validation: '', description: 'First name' },
     { id: 2, name: 'last_name', format: 'text', mandatory: true, defaultValue: '', validation: '', description: 'Last name' },
     { id: 3, name: 'email', format: 'email', mandatory: true, defaultValue: '', validation: '', description: 'Email address' },
-  ];
+  ]);
 
-  let copied = false;
+  let copied = $state(false);
 
   // Available formats
   const formats: { value: ColumnFormat; label: string }[] = [
@@ -43,7 +50,7 @@
   ];
 
   // Generate schema object
-  $: schema = {
+  let schema = $derived({
     $schema: 'csv-import-schema/v1',
     name: schemaName,
     version: schemaVersion,
@@ -59,10 +66,12 @@
         ...(col.description && { description: col.description }),
       })),
     createdAt: new Date().toISOString(),
-  } as Schema;
+  } as Schema);
 
   // Notify parent on change
-  $: onChange?.(schema);
+  $effect(() => {
+    onChange?.(schema);
+  });
 
   function addColumn() {
     columns = [
@@ -200,7 +209,7 @@
           <input
             type="text"
             value={col.name}
-            on:input={(e) => updateColumn(col.id, 'name', e.currentTarget.value)}
+            oninput={(e) => updateColumn(col.id, 'name', e.currentTarget.value)}
             placeholder="column_name"
           />
         </div>
@@ -208,7 +217,7 @@
           <label>Format</label>
           <select
             value={col.format}
-            on:change={(e) => handleFormatChange(col.id, e)}
+            onchange={(e) => handleFormatChange(col.id, e)}
           >
             {#each formats as f}
               <option value={f.value}>{f.label}</option>
@@ -220,7 +229,7 @@
           <input
             type="text"
             value={col.defaultValue}
-            on:input={(e) => updateColumn(col.id, 'defaultValue', e.currentTarget.value)}
+            oninput={(e) => updateColumn(col.id, 'defaultValue', e.currentTarget.value)}
             placeholder="Default value"
           />
         </div>
@@ -229,7 +238,7 @@
           <input
             type="text"
             value={col.validation}
-            on:input={(e) => updateColumn(col.id, 'validation', e.currentTarget.value)}
+            oninput={(e) => updateColumn(col.id, 'validation', e.currentTarget.value)}
             placeholder="regex pattern"
           />
         </div>
@@ -238,7 +247,7 @@
           <input
             type="text"
             value={col.description}
-            on:input={(e) => updateColumn(col.id, 'description', e.currentTarget.value)}
+            oninput={(e) => updateColumn(col.id, 'description', e.currentTarget.value)}
             placeholder="Field description"
           />
         </div>
@@ -247,20 +256,20 @@
             <input
               type="checkbox"
               checked={col.mandatory}
-              on:change={(e) => updateColumn(col.id, 'mandatory', e.currentTarget.checked)}
+              onchange={(e) => updateColumn(col.id, 'mandatory', e.currentTarget.checked)}
             />
             Required
           </label>
         </div>
         <div class="column-field actions">
-          <button class="btn-delete" on:click={() => removeColumn(col.id)}>
+          <button class="btn-delete" onclick={() => removeColumn(col.id)}>
             &times;
           </button>
         </div>
       </div>
     {/each}
 
-    <button class="btn-add" on:click={addColumn}>
+    <button class="btn-add" onclick={addColumn}>
       + Add Column
     </button>
   </div>
@@ -273,17 +282,17 @@
         <input
           type="file"
           accept=".json"
-          on:change={loadSchemaFile}
+          onchange={loadSchemaFile}
           id="load-schema-input"
           hidden
         />
-        <button on:click={() => document.getElementById('load-schema-input')?.click()}>
+        <button onclick={() => document.getElementById('load-schema-input')?.click()}>
           Load
         </button>
-        <button on:click={copyToClipboard}>
+        <button onclick={copyToClipboard}>
           {copied ? 'Copied!' : 'Copy'}
         </button>
-        <button on:click={downloadSchema}>Export</button>
+        <button onclick={downloadSchema}>Export</button>
       </div>
     </div>
     <div class="json-display">

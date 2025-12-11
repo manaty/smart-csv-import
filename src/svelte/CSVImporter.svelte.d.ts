@@ -1,4 +1,4 @@
-import { SvelteComponent } from 'svelte';
+import type { Component } from 'svelte';
 import type {
   Schema,
   AIProviderConfig,
@@ -34,5 +34,5 @@ export interface CSVImporterProps {
   onError?: (error: Error) => void;
 }
 
-declare class CSVImporter extends SvelteComponent<CSVImporterProps> {}
+declare const CSVImporter: Component<CSVImporterProps>;
 export default CSVImporter;

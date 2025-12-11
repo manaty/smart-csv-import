@@ -1,4 +1,4 @@
-import { SvelteComponent } from 'svelte';
+import type { Component } from 'svelte';
 import type { Schema } from '../core/types';
 
 export interface SchemaBuilderProps {
@@ -8,5 +8,5 @@ export interface SchemaBuilderProps {
   onChange?: (schema: Schema) => void;
 }
 
-declare class SchemaBuilder extends SvelteComponent<SchemaBuilderProps> {}
+declare const SchemaBuilder: Component<SchemaBuilderProps>;
 export default SchemaBuilder;
